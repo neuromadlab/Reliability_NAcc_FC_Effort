@@ -1,4 +1,4 @@
-#############################################################################
+##############################################################################
 # How reliable is the link between effort and nucleus accumbens connectivity
 # at rest? A psychometric evaluation of repeated assessments
 #
@@ -7,9 +7,8 @@
 #   0  Setup
 #   A  Methods
 #      A1  Data
-#      A2  Session intervals
-#      A3  S1 mixed-effects models (effort, wanting)
-#      A4  Participant-specific coefficients for SPM
+#      A2  S1 mixed-effects models (effort, wanting)
+#      A3  Participant-specific coefficients for SPM
 #   B  Results
 #      B1  Behavioral test-retest reliability (Figure 2A)
 #      B2  NAcc FC and effort (Figure 4)
@@ -18,15 +17,13 @@
 #      B5  Effort, wanting and questionnaires
 #   C  Supplementary material
 #      Table S1   Behavioral reliability with and without S1
-#      Figure S1  Sex x behavior interactions
-#      Table S2   Timing sensitivity of the focal associations
 #      Figure S2  Focal ROIs, all behavioral parameters
 #      Figure S3  ROI FC reliability vs brain-behavior associations
 #      Figure S4  Effort vs wanting estimates
 #      Figure S5  Correlations with questionnaires
 #      Figure S6  Effort estimates vs BIS/BAS
 #
-# All inputs are in data/ (see README). B2-B4, Table S2 and Figures S1-S3 use
+# All inputs are in data/ (see README). B2-B4 and Figures S2-S3 use
 # the MRI-derived tables (mri_sample.csv, roi_*.csv), which were extracted
 # from the SPM second-level models. Figure 3 is made by fingerprinting.m.
 #
@@ -54,17 +51,17 @@ theme_set(theme_cowplot(font_size = 12))
 
 # Paths ----------------------------------------------------------------------
 
-data_dir   <- "data"
-output_dir <- "output"
+data_dir   <- "X:/Projects/TUE009_DFG_Glucose_RPE/10_MRI/analyses/Effort_NAcc/github/repository/data"
+output_dir <- "X:/Projects/TUE009_DFG_Glucose_RPE/10_MRI/analyses/Effort_NAcc/github/repository/output"
 
 trial_file  <- file.path(data_dir, "eat_trials.csv")
 mri_file    <- file.path(data_dir, "mri_sample.csv")
 quest_file  <- file.path(data_dir, "questionnaires.csv")
-timing_file <- file.path(data_dir, "session_timing.csv")
 roi_behavior_file <- file.path(data_dir, "roi_brain_behavior_partial_r.csv")
 roi_tmap_file     <- file.path(data_dir, "roi_S6_S7_tmap_similarity.csv")
 
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
 
 
 read_data <- function(file) {
@@ -102,51 +99,14 @@ cor_labels <- function(data, x, y, groups = character(0)) {
 # A  METHODS
 ##############################################################################
 
+
 # A1  Data -------------------------------------------------------------------
+
 
 d_EAT <- read_data(trial_file)
 
-# A2  Session intervals ------------------------------------------------------
 
-has_timing <- file.exists(timing_file)
-
-if (has_timing) {
-
-  session_timing <- read_data(timing_file)
-  stopifnot(!anyDuplicated(session_timing[c("ID", "Session")]))
-
-  intervals <- session_timing %>%
-    group_by(ID) %>%
-    summarise(S5_to_S6 = first(days_to_S6[Session == 5]),
-              S5_to_S7 = first(days_to_S7[Session == 5]),
-              S6_to_S7 = first(na.omit(days_to_S7 - days_to_S6)),
-              .groups = "drop")
-
-  # One participant whose last behavioral session took place after the MRI
-  # session (negative S5-MRI interval) is excluded from the interval summary.
-  s5_after_mri <- intervals$ID[intervals$S5_to_S6 < 0 | intervals$S5_to_S7 < 0]
-  s5_after_mri <- s5_after_mri[!is.na(s5_after_mri)]
-  cat("Excluded from the session-interval summary (S5 after MRI):",
-      if (length(s5_after_mri)) paste(s5_after_mri, collapse = ", ") else "none", "\n")
-
-  interval_summary <- intervals %>%
-    filter(!ID %in% s5_after_mri) %>%
-    pivot_longer(-ID, names_to = "Interval", values_to = "Days") %>%
-    group_by(Interval) %>%
-    summarise(N = sum(!is.na(Days)), N_missing = sum(is.na(Days)),
-              Mean = mean(Days, na.rm = TRUE), SD = sd(Days, na.rm = TRUE),
-              Min = min(Days, na.rm = TRUE), Max = max(Days, na.rm = TRUE),
-              .groups = "drop")
-
-  print(interval_summary)
-  write.csv(interval_summary, file.path(output_dir, "session_intervals.csv"), row.names = FALSE)
-
-} else {
-  message("No ", timing_file, ": skipping session intervals (A2) and Table S2.")
-}
-
-
-# A3  S1 mixed-effects models: relative effort and wanting -------------------
+# A2  S1 mixed-effects models: relative effort and wanting -------------------
 
 d_session1 <- d_EAT %>%
   filter(Session == 1) %>%
@@ -155,7 +115,7 @@ d_session1 <- d_EAT %>%
     cDifficulty = Difficulty - mean(Difficulty, na.rm = TRUE),
     cRewMag     = RewMag - mean(RewMag, na.rm = TRUE),
     cRewType    = RewType - mean(RewType, na.rm = TRUE),
-    fID         = factor(ID, levels = unique(ID))
+    fID         = factor(ID, levels = unique(ID))   # original participant order; lme4 estimates depend slightly on it
   )
 
 cat("Session 1 participants:", n_distinct(d_session1$ID), "\n")
@@ -175,7 +135,7 @@ lm_Effort <- lmer(
 print(summary(lm_Effort))
 
 
-# A4  Participant-specific coefficients for SPM ------------------------------
+# A3  Participant-specific coefficients for SPM ------------------------------
 
 coef_wanting_raw <- coef(lm_wanting)$fID
 coef_relEff_raw  <- coef(lm_Effort)$fID
@@ -218,7 +178,7 @@ coef_list <- lapply(1:5, function(session) {
       cDifficulty = as.numeric(scale(Difficulty, scale = FALSE)),
       cRewMag     = as.numeric(scale(RewMag, scale = FALSE)),
       cRewType    = as.numeric(scale(RewType, scale = FALSE)),
-      fID         = factor(ID, levels = unique(ID))
+      fID         = factor(ID, levels = unique(ID))   # see A3
     )
 
   model <- lmer(
@@ -319,29 +279,18 @@ save_png(Figure2A, "Figure2A_behavioral_reliability", width = 10, height = 5)
 # atlas regions overlapping the significant clusters. The partial correlation
 # shown equals the partial r of the focal predictor in the full model.
 
-# mri_sample.csv: one row per participant of the MRI sample with the SPM
-# design covariates (cAge, cSex, cBMI centered; FD = log mean framewise
-# displacement), the z-scored S1 effort coefficients used in SPM
-# (Effort_*), sex (Female: 1 = women, 0 = men) and NAcc FC extracted from the
-# right IFG pars opercularis and subcallosal cortex atlas ROIs.
-
-mri_sample <- read_data(mri_file) %>%
-  left_join(
-    coef_relEff_raw %>%
-      transmute(ID,
-                Intercept_raw  = `(Intercept)`,
-                Difficulty_raw = cDifficulty),
-    by = "ID"
-  )
-
+# mri_sample.csv are residualized on age, sex and BMI.
+mri_sample <- read_data(mri_file)
+cat("MRI sample:", nrow(mri_sample), "participants\n")
 
 cat("Mean NAcc-IFG FC:", mean(mri_sample$FC_rIFGoper, na.rm = TRUE), "\n")
 cat("Mean NAcc-subcallosal FC:", mean(mri_sample$FC_subcallosal, na.rm = TRUE), "\n")
 
-plot_adjusted <- function(y, x_model, x_plot, controls, xlab, ylab) {
+
+plot_adjusted <- function(y, x_model, x_raw, controls, xlab, ylab) {
 
   d <- mri_sample %>%
-    select(all_of(c(y, x_model, x_plot, controls))) %>%
+    select(all_of(c(y, x_model, controls))) %>%
     drop_na()
 
   fit <- lm(reformulate(c(x_model, controls), response = y), data = d)
@@ -350,7 +299,7 @@ plot_adjusted <- function(y, x_model, x_plot, controls, xlab, ylab) {
   resid_on_controls <- function(v) {
     residuals(lm(reformulate(controls, response = v), data = d)) + mean(d[[v]])
   }
-  d$x_adjusted <- resid_on_controls(x_plot)
+  d$x_adjusted <- mean(x_raw) + sd(x_raw) * resid_on_controls(x_model)
   d$y_adjusted <- resid_on_controls(y)
 
   ggplot(d, aes(x = x_adjusted, y = y_adjusted)) +
@@ -365,15 +314,15 @@ plot_adjusted <- function(y, x_model, x_plot, controls, xlab, ylab) {
 }
 
 Figure4A <- plot_adjusted(
-  y = "FC_rIFGoper", x_model = "Effort_intercept", x_plot = "Intercept_raw",
-  controls = c("cAge", "cSex", "cBMI", "FD", "Effort_rewmag", "Effort_diff"),
+  y = "FC_rIFGoper", x_model = "Effort_intercept", x_raw = coef_relEff_raw$`(Intercept)`,
+  controls = c("FD", "Effort_rewmag", "Effort_diff"),
   xlab = "Intercept (adjusted)", ylab = "NAcc-IFG FC"
 )
 save_png(Figure4A, "Figure4A_intercept_IFG", width = 4.2, height = 3.4, dpi = 300)
 
 Figure4B <- plot_adjusted(
-  y = "FC_subcallosal", x_model = "Effort_diff", x_plot = "Difficulty_raw",
-  controls = c("cAge", "cSex", "cBMI", "FD", "Effort_rewmag", "Effort_intercept"),
+  y = "FC_subcallosal", x_model = "Effort_diff", x_raw = coef_relEff_raw$cDifficulty,
+  controls = c("FD", "Effort_rewmag", "Effort_intercept"),
   xlab = "Difficulty (adjusted)", ylab = "NAcc-SubCal FC"
 )
 save_png(Figure4B, "Figure4B_difficulty_SubCal", width = 4.2, height = 3.4, dpi = 300)
@@ -394,10 +343,7 @@ theme_paper <- theme_classic(base_size = 13) +
 
 partial_r_label <- expression("Brain-behavior association (partial " * italic(r) * ")")
 
-# ROI-wise partial r between averaged S6/S7 NAcc FC and the S1-S5 behavioral
-# coefficients (controlling for age, sex, BMI, FD and the other two
-# coefficients), ROI NAcc FC reliability (ICC_con, fmreli ICC(3,1)) and
-# network labels.
+# ROI-wise partial r, ROI FC reliability (ICC) and networks (see README)
 master <- read_csv(roi_behavior_file, show_col_types = FALSE)
 
 required_master <- c("ROI", "ROI_short", "Network", "ICC_con",
@@ -512,8 +458,7 @@ save_png(Figure5B, "Figure5B_focal_ROI_trajectories", width = 9.5, height = 4.5)
 
 # B4  Reproducibility across MRI sessions S6-S7 (Figure 6) -------------------
 
-# Within-ROI Pearson r between the unthresholded S6 and S7 T maps of the S1
-# effort coefficients (Intercept, Difficulty).
+# Within-ROI correlation of the S6 and S7 T maps (see README)
 mri <- read_csv(roi_tmap_file, show_col_types = FALSE) %>%
   mutate(Effect = factor(Effect, levels = c("Intercept", "Difficulty"))) %>%
   filter(!is.na(Effect), is.finite(Pearson_r))
@@ -551,7 +496,7 @@ save_png(Figure6A, "Figure6A_spatial_reproducibility_distribution",
          width = 8.5, height = 4.6, dpi = 400)
 
 
-# Figure 6B: five lowest and five highest ROIs
+# Figure 6B: five lowest and five highest ROIs (seed region excluded)
 
 short_roi <- function(x) {
   z <- tolower(x)
@@ -629,9 +574,6 @@ save_png(Figure6B, "Figure6B_spatial_reproducibility_extreme_ROIs",
 
 # B5  Effort, wanting and questionnaires -------------------------------------
 
-# Uses the non-z-scored S1 coefficients of the primary MRI sample.
-# questionnaires.csv: SHAPS (sum of 14 items, 1-4), LARS, BIS and BAS sum scores.
-
 questionnaires <- read_data(quest_file) %>%
   mutate(SHAPS = SHAPS - 14) %>%
   filter(is.finite(SHAPS), SHAPS >= 0)
@@ -678,7 +620,7 @@ Estimates_corr <- inner_join(
   by = c("ID", "Parameter")
 )
 
-# Correlations reported in the text (plotted in Figures S4-S6)
+
 effort_wanting_r <- Estimates_corr %>%
   group_by(Parameter) %>%
   summarise(N = n(),
@@ -701,7 +643,6 @@ write.csv(effort_questionnaire_r, file.path(output_dir, "effort_questionnaire_co
           row.names = FALSE)
 
 
-
 ##############################################################################
 # C  SUPPLEMENTARY MATERIAL
 ##############################################################################
@@ -721,164 +662,6 @@ print(table_S1)
 cat("Participants included:", nrow(coef_wide), "\n")
 write.csv(table_S1, file.path(output_dir, "TableS1_behavioral_reliability.csv"),
           row.names = FALSE)
-
-
-# Figure S1: sex x behavior interactions -------------------------------------
-
-
-stopifnot(!anyNA(mri_sample$Female), all(mri_sample$Female %in% c(0, 1)))
-fc_sex <- mri_sample %>%
-  mutate(Sex = factor(if_else(Female == 1, "Women", "Men"), levels = c("Men", "Women")))
-
-run_interaction <- function(y, x, x_raw, other_behaviors, label, xlab, ylab) {
-
-  nuisance <- c("cAge", "cBMI", "FD", other_behaviors)
-  d <- fc_sex %>% select(all_of(c(y, x, x_raw, nuisance, "Sex"))) %>% drop_na()
-
-  fit  <- lm(reformulate(c(paste0(x, " * Sex"), nuisance), response = y), data = d)
-  term <- paste0(x, ":SexWomen")
-  ci   <- confint(fit)[term, ]
-
-  interaction <- tibble(
-    Finding  = label,
-    Beta_Women_minus_Men = coef(fit)[[term]],
-    CI95_lower = ci[[1]],
-    CI95_upper = ci[[2]],
-    p_value  = summary(fit)$coefficients[term, "Pr(>|t|)"]
-  )
-  print(summary(fit))
-
-  scale_fit <- lm(reformulate(x_raw, response = x), data = d)
-  raw_to_model <- function(v) unname(coef(scale_fit)[1] + coef(scale_fit)[2] * v)
-
-  at_means <- function(newdata) {
-    for (v in nuisance) newdata[[v]] <- mean(d[[v]])
-    newdata
-  }
-
-  # x: remove covariate-related variance, keeping sex-specific group means.
-  x_fit <- lm(reformulate(c("Sex", nuisance), response = x_raw), data = d)
-  d$x_adjusted <- d[[x_raw]] - predict(x_fit, d) + predict(x_fit, at_means(d))
-
-  # y: predicted at the adjusted x and mean covariates, plus the residual.
-  d_adj <- at_means(d)
-  d_adj[[x]] <- raw_to_model(d$x_adjusted)
-  d$y_adjusted <- d[[y]] - predict(fit, d) + predict(fit, d_adj)
-
-  line_data <- d %>%
-    group_by(Sex) %>%
-    reframe(x_adjusted = seq(min(x_adjusted), max(x_adjusted), length.out = 100)) %>%
-    mutate(!!x := raw_to_model(x_adjusted)) %>%
-    at_means()
-  line_data <- bind_cols(line_data,
-                         as.data.frame(predict(fit, line_data, interval = "confidence")))
-
-  cols <- c("Men" = "#7F9779", "Women" = "#D67C1C")
-  plot <- ggplot(d, aes(x = x_adjusted, y = y_adjusted, color = Sex)) +
-    geom_point(size = 2.2, alpha = 0.8) +
-    geom_ribbon(data = line_data,
-                aes(x = x_adjusted, ymin = lwr, ymax = upr, fill = Sex),
-                inherit.aes = FALSE, alpha = 0.12) +
-    geom_line(data = line_data, aes(x = x_adjusted, y = fit, color = Sex),
-              linewidth = 0.95) +
-    scale_color_manual(values = cols) +
-    scale_fill_manual(values = cols) +
-    labs(title = label, x = xlab, y = ylab, color = "Sex", fill = "Sex") +
-    theme_classic(base_size = 17) +
-    theme(axis.text    = element_text(color = "black", size = 15),
-          axis.title   = element_text(size = 17),
-          plot.title   = element_text(face = "bold", size = 18),
-          legend.title = element_text(size = 16),
-          legend.text  = element_text(size = 15),
-          legend.position = "bottom")
-
-  list(plot = plot, interaction = interaction)
-}
-
-ifg <- run_interaction(
-  y = "FC_rIFGoper", x = "Effort_intercept", x_raw = "Intercept_raw",
-  other_behaviors = c("Effort_rewmag", "Effort_diff"),
-  label = "A  Intercept - right IFG",
-  xlab = "Intercept (adjusted)", ylab = "NAcc-right IFG FC"
-)
-
-subcal <- run_interaction(
-  y = "FC_subcallosal", x = "Effort_diff", x_raw = "Difficulty_raw",
-  other_behaviors = c("Effort_rewmag", "Effort_intercept"),
-  label = "B  Difficulty - subcallosal gyrus",
-  xlab = "Difficulty (adjusted)", ylab = "NAcc-subcallosal FC"
-)
-
-interaction_table <- bind_rows(ifg$interaction, subcal$interaction)
-print(interaction_table)
-write.csv(interaction_table, file.path(output_dir, "FigureS1_sex_interactions.csv"),
-          row.names = FALSE)
-
-FigureS1 <- (ifg$plot | subcal$plot) +
-  plot_layout(guides = "collect") &
-  theme(legend.position = "bottom")
-save_png(FigureS1, "FigureS1_sex_brain_behavior", width = 11, height = 4.7, dpi = 400)
-
-
-# Table S2: timing sensitivity of the focal associations ---------------------
-
-# Session-specific partial correlations (Fig. 5B) repeated with behavioral visit
-# start time and the mean absolute interval (days) to the two MRI visits.
-
-if (has_timing) {
-
-  timing <- session_timing %>%
-    transmute(ID, Session, start_hour,
-              gap_days = (abs(days_to_S6) + abs(days_to_S7)) / 2)
-
-  timing_data <- coef_long %>%
-    rename(Intercept = `(Intercept)`, RewMag = cRewMag, Difficulty = cDifficulty) %>%
-    inner_join(mri_sample %>% select(ID, FC_rIFGoper, FC_subcallosal, cAge, cSex, cBMI, FD),
-               by = "ID") %>%
-    left_join(timing, by = c("ID", "Session"))
-
-  partial_cor <- function(d, y, x, covars) {
-    e <- qr.resid(qr(model.matrix(reformulate(covars), d)), as.matrix(d[c(y, x)]))
-    cor(e[, 1], e[, 2])
-  }
-
-  timing_r <- function(d, roi, behavior) {
-    controls <- c("cAge", "cSex", "cBMI", "FD", "RewMag",
-                  setdiff(c("Intercept", "Difficulty"), behavior))
-    timing_vars <- c("start_hour", "gap_days")
-    full    <- drop_na(d, all_of(c(roi, behavior, controls)))
-    matched <- drop_na(full, all_of(timing_vars))
-    tibble(ROI = roi, Behavior = behavior,
-           N_full = nrow(full), N = nrow(matched),
-           r_full     = partial_cor(full, roi, behavior, controls),
-           r_original = partial_cor(matched, roi, behavior, controls),
-           r_adjusted = partial_cor(matched, roi, behavior, c(controls, timing_vars)),
-           delta_r    = r_adjusted - r_original)
-  }
-
-  table_S2 <- timing_data %>%
-    group_by(Session) %>%
-    group_modify(~ bind_rows(timing_r(.x, "FC_rIFGoper",    "Intercept"),
-                             timing_r(.x, "FC_subcallosal", "Difficulty"))) %>%
-    ungroup() %>%
-    arrange(ROI, Session)
-
-
-  # The baseline should reproduce the partial r of Figure 5B (MATLAB).
-  fig5_reference <- roi_long %>%
-    filter((ROI_short == IFG_ROI & Behavior == "Intercept") |
-             (ROI_short == SUBCAL_ROI & Behavior == "Difficulty")) %>%
-    transmute(Session = as.integer(str_remove(Session, "S")),
-              ROI = if_else(ROI_short == IFG_ROI, "FC_rIFGoper", "FC_subcallosal"),
-              r_fig5 = partial_r)
-
-  table_S2 <- left_join(table_S2, fig5_reference, by = c("Session", "ROI"))
- 
-
-  print(table_S2, n = Inf)
-  write.csv(table_S2, file.path(output_dir, "TableS2_timing_sensitivity.csv"), row.names = FALSE)
-
-}
 
 
 # Figure S2: focal ROIs, all three behavioral parameters ---------------------
@@ -926,7 +709,6 @@ figS3a_labels <- figS3a_data %>%
   mutate(label = sprintf("r = %.2f", Pearson_r),
          x = min(figS3a_data$ICC_con),
          y = 0.35)
-print(figS3a_labels)
 
 figS3a_extremes <- bind_rows(
   figS3a_data %>% group_by(Behavior, Session) %>%
