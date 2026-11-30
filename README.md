@@ -42,9 +42,8 @@ output/    results and figures (created by the scripts)
 Participant IDs (`sub-001`, …) are random and consistent across all files. Only the variables used in the analyses are included.
 
 * `eat_trials.csv` – trial-level EAT data, S1–S5 (certain trials only)
-* `mri_sample.csv` – MRI sample (n = 84): SPM covariates, z-scored S1 effort coefficients, sex, and NAcc FC extracted from the right IFG and subcallosal cortex ROIs
+* `mri_sample.csv` – MRI sample (n = 84): z-scored S1 effort coefficients, head motion (FD) and NAcc FC extracted from the right IFG and subcallosal cortex ROIs, all residualized for age, sex and BMI
 * `questionnaires.csv` – SHAPS, LARS, BIS and BAS sum scores
-* `session_timing.csv` – start time of each behavioral session and days to the MRI sessions (no dates)
 * `roi_brain_behavior_partial_r.csv` – per atlas ROI: partial r between NAcc FC and the S1–S5 effort coefficients, ROI NAcc FC reliability (ICC), network
 * `roi_S6_S7_tmap_similarity.csv` – per atlas ROI: correlation of the S6 and S7 T maps of the S1 effort coefficients
 * `fingerprinting_similarity_matrix.csv` – correlation of gray-matter NAcc FC maps between all participants, S6 (rows) × S7 (columns)
@@ -55,7 +54,6 @@ Raw and preprocessed MRI data are not shared.
 
 * `code/analyses.R` – behavioral and brain–behavior analyses, in manuscript order:
 
-  * session intervals (Methods)
   * linear mixed-effects models of relative effort and wanting in S1
   * participant-specific coefficients (z-scored for SPM)
   * test–retest reliability of the effort coefficients across S1–S5 (ICC, Pearson correlations; Figure 2A, Table S1)
@@ -79,7 +77,6 @@ Created in `output/`:
 * `Figure6A_spatial_reproducibility_distribution.png`, `Figure6B_spatial_reproducibility_extreme_ROIs.png`
 * `effort_wanting_correlations.csv`, `effort_questionnaire_correlations.csv`
 * `TableS1_behavioral_reliability.csv`, `TableS2_timing_sensitivity.csv`
-* `FigureS1_sex_brain_behavior.png`, `FigureS1_sex_interactions.csv`
 * `FigureS2.png` – `FigureS6.png`
 * `sessionInfo.txt` – R and package versions
 
@@ -99,9 +96,7 @@ Created in `output/`:
 * `Wanting` – wanting rating (VAS 0–100)
 
 `mri_sample.csv`
-
-* `Female` – 1 = women, 0 = men
-* `cAge`, `cSex`, `cBMI` – centered covariates of the SPM models
+All variables are residualized for age, sex and BMI 
 * `FD` – log mean framewise displacement
 * `Effort_intercept`, `Effortrewmag`, `Effort_diff` – z-scored S1 effort coefficients (SPM predictors)
 * `FC_rIFGoper`, `FC_subcallosal` – NAcc FC (Fisher z, mean of S6 and S7) in the right IFG pars opercularis and subcallosal cortex atlas ROIs
@@ -198,7 +193,6 @@ The effort coefficients are correlated (Pearson) with the wanting coefficients a
 
 ### Supplementary figures
 
-* Figure S1: focal associations by sex, with sex-specific fitted lines (`FigureS1_sex_brain_behavior.png`)
 * Figure S2: partial r across S1–S5 in the two focal ROIs for all three parameters (`FigureS2_focal_ROI_behavioral_specificity.png`)
 * Figure S3: ROI NAcc FC reliability (ICC) vs brain–behavior association, per ROI (A) and per network (B) (`FigureS3A.png`, `FigureS3B.png`)
 * Figure S4: effort vs wanting coefficients (`FigureS4_effort_wanting.png`)
@@ -278,5 +272,6 @@ For questions or issues, please contact the corresponding authors or open an iss
 * Uncertain trials (S2–S5) are excluded from all analyses and are not included in the data.
 * Participants are kept in their original order in the mixed-effects models, because `lme4` estimates depend slightly on it.
 * Missing values are excluded per analysis (complete cases or pairwise correlations).
+* Not included: steps that require personal data (sex, age, BMI, visit times): Figure S1 (sex × behavior interactions), Table S2 (timing sensitivity) and the session intervals reported in the Methods.
 * Not included: steps that require the individual MRI data, preprocessing (fMRIPrep, CONN), SPM second-level models (whole-brain results, Table S3), fmreli (Figure 2C), Figure 3A, and the extraction of the tables in `data/`.
 
